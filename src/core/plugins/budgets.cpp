@@ -60,6 +60,7 @@ static occa::memory o_PdxS_avg;
 static occa::memory o_Sdxu_avg, o_Sdxv_avg, o_Sdxw_avg;
 static occa::memory o_UUS_avg, o_uvS_avg;
 static occa::memory o_SSU_avg;  // used for TT budget
+static occa::memory o_dSS_avg;  // used for TT budget
 
 //////////OCCA KERNELS//////////
 
@@ -345,6 +346,7 @@ void budgets::run(dfloat time, bool comp_TKEbudget, bool comp_THFbudget)
     EXYdiff(N, a, b, mesh->dim, 1, o_ds0, nrs->fluid->o_P, o_PdxS_avg + is * mesh->dim * offset);
 
     EXXYdiff(N, a, b, 1, mesh->dim, o_s0, nrs->fluid->o_U, o_SSU_avg + is * mesh->dim * offset); // used for TT budget
+    EXX(N, a, b, mesh->dim, o_ds0, o_dSS_avg + is * mesh->dim * offset);  // used for TT budget
 
     EXYZsame(N, a, b, 1, 1, o_vx, o_vy, o_s0, o_uvS_avg + (is*3+0) * offset);
     EXYZsame(N, a, b, 1, 1, o_vy, o_vz, o_s0, o_uvS_avg + (is*3+1) * offset);
@@ -367,6 +369,7 @@ void budgets::run(dfloat time, bool comp_TKEbudget, bool comp_THFbudget)
       EXYdiff(N, a, b, mesh->dim, 1, o_ds1, nrs->fluid->o_P, o_PdxS_avg + is * mesh->dim * offset);
 
       EXXYdiff(N, a, b, 1, mesh->dim, o_s1, nrs->fluid->o_U, o_SSU_avg + is * mesh->dim * offset); // used for TT budget
+      EXX(N, a, b, mesh->dim, o_ds1, o_dSS_avg + is * mesh->dim * offset);  // used for TT budget
 
       EXYZsame(N, a, b, 1, 1, o_vx, o_vy, o_s1, o_uvS_avg + (is*3+0) * offset);
       EXYZsame(N, a, b, 1, 1, o_vy, o_vz, o_s1, o_uvS_avg + (is*3+1) * offset);
@@ -390,6 +393,7 @@ void budgets::run(dfloat time, bool comp_TKEbudget, bool comp_THFbudget)
       EXYdiff(N, a, b, mesh->dim, 1, o_ds2, nrs->fluid->o_P, o_PdxS_avg + is * mesh->dim * offset);
 
       EXXYdiff(N, a, b, 1, mesh->dim, o_s2, nrs->fluid->o_U, o_SSU_avg + is * mesh->dim * offset); // used for TT budget
+      EXX(N, a, b, mesh->dim, o_ds2, o_dSS_avg + is * mesh->dim * offset);  // used for TT budget
 
       EXYZsame(N, a, b, 1, 1, o_vx, o_vy, o_s2, o_uvS_avg + (is*3+0) * offset);
       EXYZsame(N, a, b, 1, 1, o_vy, o_vz, o_s2, o_uvS_avg + (is*3+1) * offset);
@@ -413,6 +417,7 @@ void budgets::run(dfloat time, bool comp_TKEbudget, bool comp_THFbudget)
       EXYdiff(N, a, b, mesh->dim, 1, o_ds3, nrs->fluid->o_P, o_PdxS_avg + is * mesh->dim * offset);
 
       EXXYdiff(N, a, b, 1, mesh->dim, o_s3, nrs->fluid->o_U, o_SSU_avg + is * mesh->dim * offset); // used for TT budget
+      EXX(N, a, b, mesh->dim, o_ds3, o_dSS_avg + is * mesh->dim * offset);  // used for TT budget
 
       EXYZsame(N, a, b, 1, 1, o_vx, o_vy, o_s3, o_uvS_avg + (is*3+0) * offset);
       EXYZsame(N, a, b, 1, 1, o_vy, o_vz, o_s3, o_uvS_avg + (is*3+1) * offset);
@@ -811,9 +816,11 @@ void budgets::setup(nrs_t* nrs_, int FP64, bool comp_TKEbudget, bool comp_THFbud
     o_UUS_avg = platform->device.malloc<dfloat>(nrs->fieldOffset * mesh->dim * scalar->NSfields);
     o_uvS_avg = platform->device.malloc<dfloat>(nrs->fieldOffset * mesh->dim * scalar->NSfields);
     o_SSU_avg = platform->device.malloc<dfloat>(nrs->fieldOffset * mesh->dim * scalar->NSfields);  // used for TT budget
+    o_dSS_avg = platform->device.malloc<dfloat>(nrs->fieldOffset * mesh->dim * scalar->NSfields);  // used for TT budget
     platform->linAlg->fill(nrs->fieldOffset * mesh->dim * scalar->NSfields, 0.0, o_UUS_avg);
     platform->linAlg->fill(nrs->fieldOffset * mesh->dim * scalar->NSfields, 0.0, o_uvS_avg);
     platform->linAlg->fill(nrs->fieldOffset * mesh->dim * scalar->NSfields, 0.0, o_SSU_avg);  // used for TT budget
+    platform->linAlg->fill(nrs->fieldOffset * mesh->dim * scalar->NSfields, 0.0, o_dSS_avg);  // used for TT budget
 
     o_PdxS_avg = platform->device.malloc<dfloat>(nrs->fieldOffset * mesh->dim * scalar->NSfields);
     platform->linAlg->fill(nrs->fieldOffset * mesh->dim * scalar->NSfields, 0.0, o_PdxS_avg);
@@ -962,6 +969,7 @@ void budgets::setup(nrs_t* nrs_, int FP64, bool comp_TKEbudget, bool comp_THFbud
     for (int i = 0; i < nrs->Nscalar; i++) {
       std::vector<occa::memory> o_iofldS;
 	  o_iofldS.push_back(o_S_avg.slice(i * nrs->fieldOffset, mesh->Nlocal));
+//      o_iofldS.push_back(o_dSS_avg.slice((i*dimn+0) * nrs->fieldOffset, mesh->Nlocal));
       r17->addVariable("scalar" + scalarDigitStr(i), o_iofldS);
     }
    }
@@ -980,6 +988,7 @@ void budgets::setup(nrs_t* nrs_, int FP64, bool comp_TKEbudget, bool comp_THFbud
     for (int i = 0; i < nrs->Nscalar; i++) {
       std::vector<occa::memory> o_iofldS;
 	  o_iofldS.push_back(o_S_avg.slice(i * nrs->fieldOffset, mesh->Nlocal));
+//      o_iofldS.push_back(o_dSS_avg.slice((i*dimn+1) * nrs->fieldOffset, mesh->Nlocal));
       r18->addVariable("scalar" + scalarDigitStr(i), o_iofldS);
     }
    }
@@ -998,6 +1007,7 @@ void budgets::setup(nrs_t* nrs_, int FP64, bool comp_TKEbudget, bool comp_THFbud
     for (int i = 0; i < nrs->Nscalar; i++) {
       std::vector<occa::memory> o_iofldS;
 	  o_iofldS.push_back(o_S_avg.slice(i * nrs->fieldOffset, mesh->Nlocal));
+//      o_iofldS.push_back(o_dSS_avg.slice((i*dimn+2) * nrs->fieldOffset, mesh->Nlocal));
       r19->addVariable("scalar" + scalarDigitStr(i), o_iofldS);
     }
    }
